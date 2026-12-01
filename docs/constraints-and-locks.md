@@ -71,6 +71,16 @@ The `Cache` must be shared by every server and atomic: the database ([migro](int
 
 The lock is taken per minute of the clock, so keep the servers' clocks in sync (NTP); servers a minute apart would each run the task.
 
+### Several services on one cache
+
+Services that share one cache or database, such as microservices on the same Postgres, must not share lock keys: two services that both define a task called `cleanup` would make one of them skip it as `another server`, and `schedule:pause` in one would pause all of them. Give each service its own `Namespace`; replicas of one service use the same value.
+
+```go
+s, _ := vigilo.New(vigilo.Config{Cache: cache, Namespace: "billing"})
+```
+
+Every key (one-server and overlap locks, pause, interrupt) is prefixed with `billing:`. Empty, the default, keeps the bare `vigilo:...` keys, so existing deployments are unaffected.
+
 Unnamed `Call` tasks cannot be locked: `OnOneServer` on one is a `UNNAMED_TASK` error, and `AlwaysOnOneServer` leaves them running everywhere. `UseCache` picks the cache for one task's locks.
 
 ## Groups

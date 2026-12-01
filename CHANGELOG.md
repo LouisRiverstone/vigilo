@@ -8,6 +8,7 @@ First release.
 
 ### Added
 
+- `Config.Namespace` prefixes every cache key (locks, pause, interrupt), so services sharing one cache or database keep their schedules apart.
 - Tasks: `Call`, `Command` (in-process through `CommandRunner`, or as a subprocess), `Exec`, `Shell` and `Job`, with `Group` and `AlwaysOnOneServer`.
 - Every frequency of Laravel's scheduler: minutes, hours, daily, weekly, monthly, quarterly, yearly, days of the week and month, `LastDayOfMonth`, `Cron`, and sub-minute tasks (`EverySecond` … `EveryThirtySeconds`).
 - Constraints: `When`, `Skip`, `Between`, `UnlessBetween`, `Environments`, `Timezone`, maintenance mode and pause.

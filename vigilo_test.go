@@ -400,6 +400,43 @@ func TestOnOneServer(t *testing.T) {
 	}
 }
 
+// Two services share one cache and both name a task "cleanup": a Namespace each keeps their
+// locks apart, so both run; without one the second would be skipped as "another server".
+func TestNamespaceKeepsServicesApart(t *testing.T) {
+	shared := vigilo.NewMemoryCache()
+	var ran atomic.Int32
+	build := func(namespace string) *vigilo.Schedule {
+		s, _ := newSchedule(t, at(2026, 3, 3, 13, 0), func(c *vigilo.Config) { c.Cache = shared; c.Namespace = namespace })
+		s.Call(func(context.Context) error { ran.Add(1); return nil }).Named("cleanup").OnOneServer().WithoutOverlapping()
+		return s
+	}
+	run(t, build("billing"))
+	run(t, build("search"))
+	if ran.Load() != 2 {
+		t.Fatalf("ran %d times, want one per service", ran.Load())
+	}
+	// Replicas of one service still elect a single runner.
+	run(t, build("billing"))
+	if ran.Load() != 2 {
+		t.Fatalf("a replica of billing ran too: %d", ran.Load())
+	}
+}
+
+func TestNamespaceScopesPause(t *testing.T) {
+	shared := vigilo.NewMemoryCache()
+	mk := func(namespace string) *vigilo.Schedule {
+		s, _ := newSchedule(t, at(2026, 3, 3, 13, 0), func(c *vigilo.Config) { c.Cache = shared; c.Namespace = namespace })
+		return s
+	}
+	billing, search := mk("billing"), mk("search")
+	if err := billing.Pause(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !billing.Paused(ctx) || search.Paused(ctx) {
+		t.Fatal("pause must stay inside its namespace")
+	}
+}
+
 func TestAlwaysOnOneServer(t *testing.T) {
 	shared := vigilo.NewMemoryCache()
 	var named, unnamed atomic.Int32

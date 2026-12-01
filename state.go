@@ -8,7 +8,7 @@ import (
 // Pause stops every task that is not EvenWhenPaused (schedule:pause). The flag lives in the
 // Cache, so it pauses every server that shares it.
 func (s *Schedule) Pause(ctx context.Context) error {
-	if err := s.cache.Put(ctx, pauseKey, "1", 0); err != nil {
+	if err := s.cache.Put(ctx, s.key(pauseKey), "1", 0); err != nil {
 		return Wrap(CacheFailed, err, "pausing the scheduler")
 	}
 	return nil
@@ -16,7 +16,7 @@ func (s *Schedule) Pause(ctx context.Context) error {
 
 // Resume undoes Pause (schedule:continue).
 func (s *Schedule) Resume(ctx context.Context) error {
-	if err := s.cache.Forget(ctx, pauseKey); err != nil {
+	if err := s.cache.Forget(ctx, s.key(pauseKey)); err != nil {
 		return Wrap(CacheFailed, err, "resuming the scheduler")
 	}
 	return nil
@@ -25,7 +25,7 @@ func (s *Schedule) Resume(ctx context.Context) error {
 // Paused reports whether the scheduler is paused. A cache failure counts as not paused, so an
 // outage never silences every task.
 func (s *Schedule) Paused(ctx context.Context) bool {
-	_, ok, err := s.cache.Get(ctx, pauseKey)
+	_, ok, err := s.cache.Get(ctx, s.key(pauseKey))
 	if err != nil {
 		s.log.Error("vigilo: reading the pause flag", "err", err)
 		return false
@@ -38,7 +38,7 @@ func (s *Schedule) Paused(ctx context.Context) bool {
 func (s *Schedule) Interrupt(ctx context.Context) error {
 	now := s.now()
 	ttl := now.Truncate(time.Minute).Add(time.Minute).Sub(now)
-	if err := s.cache.Put(ctx, interruptKey, "1", ttl); err != nil {
+	if err := s.cache.Put(ctx, s.key(interruptKey), "1", ttl); err != nil {
 		return Wrap(CacheFailed, err, "interrupting the scheduler")
 	}
 	return nil
@@ -46,7 +46,7 @@ func (s *Schedule) Interrupt(ctx context.Context) error {
 
 // Interrupted reports whether Interrupt was called during this minute.
 func (s *Schedule) Interrupted(ctx context.Context) bool {
-	_, ok, err := s.cache.Get(ctx, interruptKey)
+	_, ok, err := s.cache.Get(ctx, s.key(interruptKey))
 	return err == nil && ok
 }
 
@@ -58,7 +58,7 @@ func (s *Schedule) ClearLocks(ctx context.Context) (int, error) {
 		if !e.overlap || e.name == "" {
 			continue
 		}
-		key := lockKey("vigilo:overlap:", e.name)
+		key := s.lockKey("vigilo:overlap:", e.name)
 		_, held, err := e.lockCache().Get(ctx, key)
 		if err != nil {
 			return cleared, Wrap(CacheFailed, err, "task %q", e.label())

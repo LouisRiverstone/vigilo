@@ -47,6 +47,11 @@ type Config struct {
 	// Cache backs overlap and one-server locks, pause and interrupt. nil uses an in-process
 	// MemoryCache, enough for a single server only.
 	Cache Cache
+	// Namespace prefixes every key vigilo writes to the Cache (locks, pause, interrupt). Services
+	// that share one Cache or database set a different Namespace each, so a task name used in two
+	// services does not collide and pausing one does not pause the others. Replicas of the same
+	// service must share the same value. Empty keeps the bare "vigilo:..." keys.
+	Namespace string
 	// Timezone interprets cron expressions and Between windows. Defaults to UTC.
 	Timezone *time.Location
 	// Env is matched by Event.Environments. Defaults to VIGILO_ENV, APP_ENV, then "development".

@@ -52,12 +52,20 @@ const (
 	interruptKey = "vigilo:interrupt"
 )
 
-func lockKey(prefix, name string) string {
+// key applies Config.Namespace to a cache key.
+func (s *Schedule) key(k string) string {
+	if s.cfg.Namespace == "" {
+		return k
+	}
+	return s.cfg.Namespace + ":" + k
+}
+
+func (s *Schedule) lockKey(prefix, name string) string {
 	if len(name) > 150 {
 		sum := sha256.Sum256([]byte(name))
 		name = "sha256:" + hex.EncodeToString(sum[:])
 	}
-	return prefix + name
+	return s.key(prefix + name)
 }
 
 // Run is one `schedule:run`: it runs every task due in the current minute, in registration
@@ -71,7 +79,7 @@ func (s *Schedule) runTick(ctx context.Context, tick time.Time) ([]Result, error
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
-	if err := s.cache.Forget(ctx, interruptKey); err != nil {
+	if err := s.cache.Forget(ctx, s.key(interruptKey)); err != nil {
 		return nil, Wrap(CacheFailed, err, "clearing the interrupt signal")
 	}
 	var due, repeating []*Event
@@ -255,7 +263,7 @@ func (s *Schedule) acquire(ctx context.Context, e *Event, at time.Time) (release
 		if e.repeat > 0 {
 			layout += "05"
 		}
-		key := lockKey("vigilo:server:", e.name) + ":" + at.UTC().Format(layout)
+		key := s.lockKey("vigilo:server:", e.name) + ":" + at.UTC().Format(layout)
 		ok, err := cache.Add(ctx, key, newToken(), time.Hour)
 		if err != nil {
 			return release, "", Wrap(CacheFailed, err, "task %q: one-server lock", e.label())
@@ -267,7 +275,7 @@ func (s *Schedule) acquire(ctx context.Context, e *Event, at time.Time) (release
 	if !e.overlap {
 		return release, "", nil
 	}
-	key, token := lockKey("vigilo:overlap:", e.name), newToken()
+	key, token := s.lockKey("vigilo:overlap:", e.name), newToken()
 	ok, err := cache.Add(ctx, key, token, e.overlapTTL)
 	if err != nil {
 		return release, "", Wrap(CacheFailed, err, "task %q: overlap lock", e.label())
