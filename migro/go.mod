@@ -6,7 +6,7 @@ require (
 	github.com/LouisRiverstone/migro v0.2.0
 	github.com/LouisRiverstone/perago v0.1.0
 	github.com/LouisRiverstone/perago/migro v0.1.0
-	github.com/LouisRiverstone/vigilo v0.0.0
+	github.com/LouisRiverstone/vigilo v0.1.0
 )
 
 require (

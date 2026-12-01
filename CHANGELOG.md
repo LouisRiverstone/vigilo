@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
 First release.
 
 ### Added
@@ -18,4 +20,5 @@ First release.
 - `Run`, `Work`, `Test`, `List`, `Pause`, `Resume`, `Interrupt`, `ClearLocks`, and the `console` package with every `schedule:*` command.
 - Modules: `perago` (queued jobs and shared cache) and `migro` (database cache and migration).
 
-[Unreleased]: https://github.com/LouisRiverstone/vigilo/commits/main
+[Unreleased]: https://github.com/LouisRiverstone/vigilo/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/LouisRiverstone/vigilo/releases/tag/v0.1.0

@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/LouisRiverstone/perago v0.1.0
-	github.com/LouisRiverstone/vigilo v0.0.0
+	github.com/LouisRiverstone/vigilo v0.1.0
 )
 
 require github.com/robfig/cron/v3 v3.0.1 // indirect
