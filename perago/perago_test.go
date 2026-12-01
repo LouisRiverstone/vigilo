@@ -72,3 +72,54 @@ func TestRejectsAJobThatIsNotAPeragoJob(t *testing.T) {
 		t.Fatal("errors.Is by code")
 	}
 }
+
+func TestWireCarriesPeragoMaintenance(t *testing.T) {
+	down := false
+	m, err := peragolib.New(peragolib.Config{Maintenance: func() bool { return down }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := vigiloperago.Wire(m, vigilo.Config{})
+	if cfg.Maintenance() {
+		t.Fatal("up")
+	}
+	down = true
+	if !cfg.Maintenance() {
+		t.Fatal("perago down must pause the schedule")
+	}
+}
+
+func TestPruneFailedDeletesOldFailures(t *testing.T) {
+	now := time.Date(2026, 3, 3, 0, 0, 0, 0, time.UTC)
+	store := peragolib.NewMemoryFailedJobStore()
+	_ = store.Log(ctx, peragolib.FailedJob{ID: "old", FailedAt: now.Add(-72 * time.Hour)})
+	_ = store.Log(ctx, peragolib.FailedJob{ID: "new", FailedAt: now.Add(-time.Hour)})
+	m, _ := peragolib.New(peragolib.Config{Failed: store, Now: func() time.Time { return now }})
+	s, _ := vigilo.New(vigiloperago.Wire(m, vigilo.Config{}))
+	vigiloperago.PruneFailed(s, m, 48*time.Hour).Daily()
+	if res, err := s.Test(ctx, "perago:prune-failed"); err != nil || res.Err != nil {
+		t.Fatalf("%v %v", err, res.Err)
+	}
+	if all, _ := store.All(ctx); len(all) != 1 || all[0].ID != "new" {
+		t.Fatalf("%+v", all)
+	}
+}
+
+func TestPruneBatchesNeedsABatchStore(t *testing.T) {
+	m, _ := newManager(t)
+	s, _ := vigilo.New(vigiloperago.Wire(m, vigilo.Config{}))
+	vigiloperago.PruneBatches(s, m, time.Hour, 0, 0).Daily()
+	res, err := s.Test(ctx, "perago:prune-batches")
+	if err != nil || vigilo.CodeOf(res.Err) != vigilo.InvalidConfig {
+		t.Fatalf("%v %v", err, res.Err)
+	}
+}
+
+func TestMonitorQueuesRuns(t *testing.T) {
+	m, _ := newManager(t)
+	s, _ := vigilo.New(vigiloperago.Wire(m, vigilo.Config{}))
+	e := vigiloperago.MonitorQueues(s, m, 10, "mem:default").EveryMinute()
+	if res, err := s.Test(ctx, e.Name()); err != nil || res.Err != nil {
+		t.Fatalf("%v %v", err, res.Err)
+	}
+}

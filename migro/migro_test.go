@@ -9,6 +9,8 @@ import (
 
 	migrodb "github.com/LouisRiverstone/migro"
 	_ "github.com/LouisRiverstone/migro/dialect/sqlite"
+	"github.com/LouisRiverstone/migro/migrate"
+	"github.com/LouisRiverstone/migro/orm"
 	"github.com/LouisRiverstone/migro/schema"
 	"github.com/LouisRiverstone/vigilo"
 	vigilomigro "github.com/LouisRiverstone/vigilo/migro"
@@ -76,5 +78,64 @@ func TestOnOneServerAcrossSchedulersSharingTheDatabase(t *testing.T) {
 func TestNilDatabaseIsAnError(t *testing.T) {
 	if _, err := vigilomigro.Cache(nil, ""); vigilo.CodeOf(err) != vigilo.InvalidConfig {
 		t.Fatalf("%v", err)
+	}
+}
+
+type staleSession struct {
+	orm.BaseModel
+	Name      string
+	ExpiresAt time.Time
+}
+
+func (staleSession) TableName() string { return "stale_sessions" }
+func (staleSession) Prunable(q *orm.Query[staleSession]) *orm.Query[staleSession] {
+	return q.Where("expires_at < ?", time.Now())
+}
+
+func TestPruneModelsDeletesWhatTheModelSaysIsStale(t *testing.T) {
+	db := open(t)
+	if err := db.Gorm.AutoMigrate(&staleSession{}); err != nil {
+		t.Fatal(err)
+	}
+	sessions := orm.New[staleSession](db)
+	for _, e := range []time.Time{time.Now().Add(-time.Hour), time.Now().Add(time.Hour)} {
+		if err := sessions.Create(ctx, &staleSession{Name: "s", ExpiresAt: e}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	orm.RegisterPrunable[staleSession]("stale_sessions")
+	s, _ := vigilo.New(vigilo.Config{})
+	vigilomigro.PruneModels(s, db).Daily()
+	res, err := s.Test(ctx, "migro:model-prune")
+	if err != nil || res.Err != nil {
+		t.Fatalf("%v %v", err, res.Err)
+	}
+	if n, _ := sessions.Query().Count(ctx); n != 1 {
+		t.Fatalf("one live session must stay, got %d", n)
+	}
+}
+
+func TestPendingMigrationsReportsOnlyTheUnapplied(t *testing.T) {
+	db := open(t)
+	noop := func(context.Context, *schema.Builder) error { return nil }
+	m := migrate.New(db)
+	if err := m.Add(migrate.Migration{Name: "001_a", Up: noop}, migrate.Migration{Name: "002_b", Up: noop}); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	s, _ := vigilo.New(vigilo.Config{})
+	vigilomigro.PendingMigrations(s, m, func(_ context.Context, names []string) error { got = names; return nil }).Daily()
+	if _, err := s.Test(ctx, "migro:pending-migrations"); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("both are pending: %v", got)
+	}
+	if _, err := m.Run(ctx, migrate.RunOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	got = nil
+	if _, err := s.Test(ctx, "migro:pending-migrations"); err != nil || got != nil {
+		t.Fatalf("nothing pending: %v %v", err, got)
 	}
 }
