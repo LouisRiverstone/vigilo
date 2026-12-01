@@ -6,6 +6,8 @@
 
 Laravel's task scheduler for Go. Define every scheduled task in code with fluent frequencies and constraints, and run one tick of the scheduler from cron every minute, or let `schedule:work` loop. Works on its own, and with [perago](https://github.com/LouisRiverstone/perago) (queued jobs, shared cache) and [migro](https://github.com/LouisRiverstone/migro) (database-backed locks) through optional modules.
 
+**Documentation: https://louisriverstone.github.io/vigilo/**
+
 **vigilo** brings [Laravel Task Scheduling](https://laravel.com/docs/13.x/scheduling) to Go: `Call`, `Command`, `Exec`, `Job`, every frequency method (`EveryMinute` … `YearlyOn`, sub-minute tasks), constraints (`Weekdays`, `Between`, `When`, `Skip`, `Environments`, `Timezone`), `WithoutOverlapping`, `OnOneServer`, `RunInBackground`, maintenance and pause, output files and email, before/after/success/failure hooks, pings, events and the `schedule:*` commands. Cron expressions are parsed by [robfig/cron](https://github.com/robfig/cron), the most used cron library in Go; its own run loop is not used, because Laravel's model is one tick per minute.
 
 ## Install
